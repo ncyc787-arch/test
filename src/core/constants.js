@@ -33,7 +33,21 @@ export const defaultExtPrefix = '[ExtBlocks]';
 export const worldInfoMacrosNames = ['{{wiBefore}}', '{{wiAfter}}', '{{wiExamples}}', '{{wiDepth}}', '{{wiAll}}'];
 export const mainPromptMacros = '{{mainPrompt}}';
 
-export const path = 'third-party/extblocks';
+function resolveExtensionPath() {
+    const marker = '/scripts/extensions/';
+    const suffix = '/src/core/constants.js';
+    const url = import.meta.url;
+    const markerIndex = url.indexOf(marker);
+    const suffixIndex = url.indexOf(suffix);
+
+    if (markerIndex !== -1 && suffixIndex !== -1 && suffixIndex > markerIndex) {
+        return url.slice(markerIndex + marker.length, suffixIndex);
+    }
+
+    return 'third-party/extblocks';
+}
+
+export const path = resolveExtensionPath();
 export const templates_path = path + '/templates';
 
 export const BlockType = {
