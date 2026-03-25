@@ -5,9 +5,63 @@ import { extStates } from '../core/state.js';
 import { MessageRole, defaultExtPrefix } from '../core/constants.js';
 import { SettingsService } from './SettingsService.js';
 
-const { getRequestHeaders, extensionSettings } = SillyTavern.getContext();
+const { getRequestHeaders, extensionSettings, chatCompletionSettings } = SillyTavern.getContext();
 
 export const ApiService = {
+    /**
+     * Normalizes a profile API URL before sending it to the backend.
+     */
+    normalizeApiUrl(url) {
+        if (typeof url !== 'string') {
+            return '';
+        }
+
+        return url.trim().replace(/\/+$/, '');
+    },
+
+    /**
+     * Applies source-specific connection profile fields to the generate payload.
+     */
+    applyConnectionProfileData(generate_data, connection_profile, cc_source) {
+        const profileApiValue = connection_profile?.['api-url'];
+
+        if (cc_source === chat_completion_sources.CUSTOM) {
+            const customUrl = this.normalizeApiUrl(profileApiValue);
+            if (customUrl) {
+                generate_data['custom_url'] = customUrl;
+            }
+
+            const postProcessing = connection_profile?.['prompt-post-processing'] ?? chatCompletionSettings.custom_prompt_post_processing;
+            if (postProcessing) {
+                generate_data['custom_prompt_post_processing'] = postProcessing;
+            }
+
+            if (chatCompletionSettings.custom_include_body) {
+                generate_data['custom_include_body'] = chatCompletionSettings.custom_include_body;
+            }
+
+            if (chatCompletionSettings.custom_exclude_body) {
+                generate_data['custom_exclude_body'] = chatCompletionSettings.custom_exclude_body;
+            }
+
+            if (chatCompletionSettings.custom_include_headers) {
+                generate_data['custom_include_headers'] = chatCompletionSettings.custom_include_headers;
+            }
+        } else if (cc_source === chat_completion_sources.VERTEXAI && profileApiValue) {
+            generate_data['vertexai_region'] = profileApiValue;
+
+            if (chatCompletionSettings.vertexai_auth_mode) {
+                generate_data['vertexai_auth_mode'] = chatCompletionSettings.vertexai_auth_mode;
+            }
+
+            if (chatCompletionSettings.vertexai_express_project_id) {
+                generate_data['vertexai_express_project_id'] = chatCompletionSettings.vertexai_express_project_id;
+            }
+        } else if (cc_source === chat_completion_sources.ZAI && profileApiValue) {
+            generate_data['zai_endpoint'] = profileApiValue;
+        }
+    },
+
     /**
      * Loads the API preset into the UI.
      */
@@ -122,6 +176,14 @@ export const ApiService = {
         if (proxy_preset && cc_source !== chat_completion_sources.OPENROUTER) {
             generate_data['reverse_proxy'] = proxy_preset.url;
             generate_data['proxy_password'] = proxy_preset.password;
+        }
+
+        this.applyConnectionProfileData(generate_data, connection_profile, cc_source);
+
+        if (cc_source === chat_completion_sources.CUSTOM && !generate_data.custom_url) {
+            const message = '[ExtBlocks] Selected Custom Connection Profile is missing an API URL.';
+            toastr.error(message);
+            throw new Error(message);
         }
 
         if (cc_source === chat_completion_sources.MAKERSUITE || cc_source === chat_completion_sources.CLAUDE) {
