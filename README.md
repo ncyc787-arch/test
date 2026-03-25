@@ -2,6 +2,8 @@
 
   For SillyTavern 1.15.0+
 
+  Fixed connection profile support for Custom (OpenAI-compatible) APIs
+
 	This extension allows for the external generation of content blocks.
 
 - **Repository**: `https://gitgud.io/Monblant/extblocks`
