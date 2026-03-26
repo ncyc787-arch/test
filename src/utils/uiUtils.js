@@ -12,12 +12,16 @@ const { saveSettingsDebounced } = SillyTavern.getContext();
  */
 export async function interactiveSortData(sortableDatas, loadBlocksCallback) {
     for (const { selector, setter, getter } of sortableDatas) {
-        $(selector).sortable({
+        const $sortable = $(selector);
+
+        $sortable.sortable({
             delay: getSortableDelay(),
+            handle: '.drag-handle',
+            axis: 'y',
             stop: async function () {
                 const oldData = getter();
                 const newData = [];
-                $(selector).children().each(function () {
+                $sortable.children().each(function () {
                     const id = $(this).attr('id');
                     const existingData = oldData.find((e) => e.id === id);
                     if (existingData) {
