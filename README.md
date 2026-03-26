@@ -4,6 +4,16 @@
 
   Fixed connection profile support for Custom (OpenAI-compatible) APIs
 
+   ### Mobile Context Builder Fixes
+
+  - Improved `Context Builder` layout.
+  - Fixed scrolling of `context items` on mobile.
+  - Drag-and-drop now starts only from the drag handle, so normal touch scrolling works correctly.
+  - Context item names are now visible and readable on small screens.
+  - Fixed mobile layout overlap between the item editor, the item list, and the `Add Item` button.
+  - Added compact type labels for context items: `T`, `LM`, `LMbk`, `PB`.
+  - Added role indicators next to item type labels.
+
 	This extension allows for the external generation of content blocks.
 
 - **Repository**: `https://gitgud.io/Monblant/extblocks`
