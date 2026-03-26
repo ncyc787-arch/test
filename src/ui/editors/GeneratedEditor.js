@@ -35,6 +35,44 @@ export const GeneratedEditor = {
         let existingBlockIndex = -1;
         let blockApiPreset = 'big';
 
+        const getContextItemTypeMeta = (type) => {
+            if (type === ContextType.TEXT) {
+                return { short: 'T', full: 'Text' };
+            }
+
+            if (type === ContextType.LAST_MESSAGES) {
+                return { short: 'LM', full: 'Last Message' };
+            }
+
+            if (type === ContextType.LAST_MESSAGES_KEYWORD) {
+                return { short: 'LMbk', full: 'Last Message by keyword' };
+            }
+
+            if (type === ContextType.PREVIOUS_BLOCK) {
+                return { short: 'PB', full: 'Previous blocks' };
+            }
+
+            return { short: '?', full: 'Unknown type' };
+        };
+
+        const getContextItemRoleMeta = (role) => {
+            if (role === MessageRole.ASSISTANT) {
+                return {
+                    icon: 'fa-solid fa-fw fa-robot',
+                    title: 'Prompt will be sent as Assistant',
+                };
+            }
+
+            if ((role ?? MessageRole.USER) === MessageRole.USER) {
+                return {
+                    icon: 'fa-solid fa-fw fa-user',
+                    title: 'Prompt will be sent as User',
+                };
+            }
+
+            return null;
+        };
+
         // --- Context Management ---
 
         const loadContextItems = async () => {
@@ -47,6 +85,23 @@ export const GeneratedEditor = {
 
                 contextItemHtml.attr('id', context_item.id);
                 contextItemHtml.find('.ExtBlocks_editor_context_item_name').text(context_item.name);
+                const contextTypeMeta = getContextItemTypeMeta(context_item.type);
+                contextItemHtml.find('.ExtBlocks-editor-context-item-type')
+                    .text(contextTypeMeta.short)
+                    .attr('title', contextTypeMeta.full);
+                const $roleBadge = contextItemHtml.find('.ExtBlocks-editor-context-item-role');
+                const roleMeta = getContextItemRoleMeta(context_item.role);
+                $roleBadge.removeClass('is-hidden fa-solid fa-fw fa-user fa-robot');
+
+                if (roleMeta) {
+                    $roleBadge
+                        .addClass(roleMeta.icon)
+                        .attr('title', roleMeta.title);
+                } else {
+                    $roleBadge
+                        .addClass('is-hidden')
+                        .removeAttr('title');
+                }
                 
                 const $checkbox = contextItemHtml.find('.disable_ExtBlocks');
                 $checkbox.prop('checked', context_item.disabled ?? false);
