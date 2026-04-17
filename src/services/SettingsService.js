@@ -9,13 +9,109 @@ import { SettingsUI } from '../ui/SettingsUI.js';
 
 const { uuidv4, saveSettingsDebounced, extensionSettings } = SillyTavern.getContext();
 
+const REQUIRED_API_PRESETS = ['big', 'medium', 'small'];
+
+function deepClone(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+
+function isPlainObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeName(value, fallbackName = 'Default') {
+    const name = String(value ?? '').trim();
+    return name || fallbackName;
+}
+
+function isBlockLikeObject(value) {
+    if (!isPlainObject(value) || !value.name) {
+        return false;
+    }
+
+    return [
+        'id',
+        'block_type',
+        'template',
+        'prompt',
+        'context',
+        'script',
+        'updater_name',
+    ].some(key => key in value);
+}
+
+function isValidSetObject(value) {
+    return isPlainObject(value)
+        && typeof value.name === 'string'
+        && value.name.trim() !== ''
+        && Array.isArray(value.global_blocks);
+}
+
 export const SettingsService = {
     /**
      * Validates and migrates settings if necessary.
      */
     checkSettings() {
         const extBlocksSettings = extensionSettings.ExtBlocks;
-        if (!extBlocksSettings.api_presets) {
+
+        let settingsFixed = false;
+
+        if (!Array.isArray(extBlocksSettings.sets)) {
+            extBlocksSettings.sets = [];
+            settingsFixed = true;
+        }
+
+        const normalizedSets = [];
+        for (const [index, setObject] of extBlocksSettings.sets.entries()) {
+            if (isValidSetObject(setObject)) {
+                setObject.name = normalizeName(setObject.name, `Preset ${index + 1}`);
+                normalizedSets.push(setObject);
+                continue;
+            }
+
+            if (isBlockLikeObject(setObject)) {
+                const recoveredBlock = { ...setObject };
+                delete recoveredBlock.global_blocks;
+                normalizedSets.push({
+                    name: normalizeName(setObject.name, `Recovered ${index + 1}`),
+                    global_blocks: [recoveredBlock],
+                });
+                settingsFixed = true;
+                continue;
+            }
+
+            settingsFixed = true;
+        }
+
+        if (normalizedSets.length === 0) {
+            normalizedSets.push(this.getDefaultSet());
+            settingsFixed = true;
+        }
+
+        extBlocksSettings.sets = normalizedSets;
+
+        let activeSetIndex = Number.isInteger(extBlocksSettings.active_set_idx)
+            ? extBlocksSettings.active_set_idx
+            : -1;
+
+        if (activeSetIndex < 0 || activeSetIndex >= extBlocksSettings.sets.length) {
+            activeSetIndex = extBlocksSettings.sets.findIndex(set => set.name === extBlocksSettings.active_set);
+            settingsFixed = true;
+        }
+
+        if (activeSetIndex < 0) {
+            activeSetIndex = 0;
+            settingsFixed = true;
+        }
+
+        const activeSet = extBlocksSettings.sets[activeSetIndex];
+        if (extBlocksSettings.active_set_idx !== activeSetIndex || extBlocksSettings.active_set !== activeSet.name) {
+            extBlocksSettings.active_set_idx = activeSetIndex;
+            extBlocksSettings.active_set = activeSet.name;
+            settingsFixed = true;
+        }
+
+        if (!isPlainObject(extBlocksSettings.api_presets)) {
             const oldPreset = { ...defaultApiPreset };
             if (extBlocksSettings.proxy_preset) {
                 oldPreset.proxy_preset = extBlocksSettings.proxy_preset;
@@ -35,6 +131,19 @@ export const SettingsService = {
                 'small': { ...oldPreset },
             };
             extBlocksSettings.active_api_preset = 'big';
+            settingsFixed = true;
+        }
+
+        if (!REQUIRED_API_PRESETS.includes(extBlocksSettings.active_api_preset)) {
+            extBlocksSettings.active_api_preset = 'big';
+            settingsFixed = true;
+        }
+
+        for (const presetName of REQUIRED_API_PRESETS) {
+            if (!isPlainObject(extBlocksSettings.api_presets[presetName])) {
+                extBlocksSettings.api_presets[presetName] = { ...defaultApiPreset };
+                settingsFixed = true;
+            }
         }
 
         let migration_done = false;
@@ -58,6 +167,10 @@ export const SettingsService = {
             preset.reasoning_effort = preset.reasoning_effort ?? defaultApiPreset.reasoning_effort;
         }
 
+        if (settingsFixed) {
+            toastr.warning(`[ExtBlocks] Invalid or outdated settings were repaired.`);
+        }
+
         if (migration_done) {
             toastr.warning(`[ExtBlocks] API presets have been migrated to use Connection Profiles. Please review your settings.`);
         }
@@ -69,7 +182,7 @@ export const SettingsService = {
      */
     async loadSettings() {
         if (!extensionSettings.ExtBlocks) {
-            extensionSettings.ExtBlocks = defaultSettings;
+            extensionSettings.ExtBlocks = deepClone(defaultSettings);
         }
         this.checkSettings();
         await this.refreshSettings();
@@ -110,7 +223,21 @@ export const SettingsService = {
      * Returns a copy of the default set.
      */
     getDefaultSet() {
-        return JSON.parse(JSON.stringify(defaultSet));
+        return deepClone(defaultSet);
+    },
+
+    /**
+     * Validates and normalizes an imported preset.
+     * @param {Object} setObject
+     * @returns {Object|null}
+     */
+    normalizeImportedSet(setObject) {
+        if (!isValidSetObject(setObject)) {
+            return null;
+        }
+
+        setObject.name = normalizeName(setObject.name);
+        return setObject;
     },
 
     /**
@@ -118,6 +245,20 @@ export const SettingsService = {
      * @param {number} idx
      */
     async changeSet(idx) {
+        const sets = extensionSettings.ExtBlocks.sets;
+        if (!Number.isInteger(idx) || idx < 0 || idx >= sets.length) {
+            toastr.error('Could not change ExtBlocks preset: Invalid preset selection.');
+            return;
+        }
+
+        if (!isValidSetObject(sets[idx])) {
+            this.checkSettings();
+            if (!isValidSetObject(extensionSettings.ExtBlocks.sets[idx])) {
+                toastr.error('Could not change ExtBlocks preset: Invalid preset format.');
+                return;
+            }
+        }
+
         const set_name = extensionSettings.ExtBlocks.sets[idx].name;
         extensionSettings.ExtBlocks.active_set = set_name;
         extensionSettings.ExtBlocks.active_set_idx = idx;
@@ -135,11 +276,13 @@ export const SettingsService = {
      * @returns {boolean}
      */
     importSetFromObject(setObject) {
-        if (!setObject.name) {
+        const normalizedSet = this.normalizeImportedSet(setObject);
+        if (!normalizedSet) {
+            toastr.error('Could not import ExtBlocks preset: Invalid preset format.');
             return false;
         }
 
-        updateOrInsert(extensionSettings.ExtBlocks.sets, setObject);
+        updateOrInsert(extensionSettings.ExtBlocks.sets, normalizedSet);
         saveSettingsDebounced();
         return true;
     },
@@ -157,16 +300,17 @@ export const SettingsService = {
         try {
             const fileText = await getFileText(file);
             const extSet = JSON.parse(fileText);
-            if (!extSet.name) {
-                throw new Error('No name provided.');
+            const normalizedSet = this.normalizeImportedSet(extSet);
+            if (!normalizedSet) {
+                throw new Error('Invalid ExtBlocks preset format.');
             }
 
-            const set_idx = updateOrInsert(extensionSettings.ExtBlocks.sets, extSet);
+            const set_idx = updateOrInsert(extensionSettings.ExtBlocks.sets, normalizedSet);
             await this.changeSet(set_idx);
-            toastr.success(`ExtBlocks set "${extSet.name}" imported.`);
+            toastr.success(`ExtBlocks set "${normalizedSet.name}" imported.`);
         } catch (error) {
             console.error(error);
-            toastr.error('Invalid JSON file.');
+            toastr.error('Invalid ExtBlocks preset file. Use "Preset blocks > Import" to import a block JSON.');
         }
     }
 };
