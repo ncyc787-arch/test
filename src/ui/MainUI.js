@@ -202,7 +202,10 @@ export const MainUI = {
             $(container).append(blockHtml);
         };
 
-        extStates.current_set.global_blocks.forEach((block, index) => renderBlock('#ExtBlocks-blocks-global-list', block, false, index));
+        const globalBlocks = Array.isArray(extStates.current_set?.global_blocks)
+            ? extStates.current_set.global_blocks
+            : [];
+        globalBlocks.forEach((block, index) => renderBlock('#ExtBlocks-blocks-global-list', block, false, index));
         characters[SillyTavern.getContext().characterId]?.data?.extensions?.ExtBlocks?.forEach((block, index) => renderBlock('#ExtBlocks-blocks-scoped-list', block, true, index));
 
         if (extStates.ExtBlocks_settings.extblocks_is_enabled) {
@@ -213,8 +216,14 @@ export const MainUI = {
         let sortableBlocks = [
             {
                 selector: '#ExtBlocks-blocks-global-list',
-                setter: x => extensionSettings.ExtBlocks.sets[extensionSettings.ExtBlocks.active_set_idx].global_blocks = x,
-                getter: () => extensionSettings.ExtBlocks.sets[extensionSettings.ExtBlocks.active_set_idx].global_blocks ?? [],
+                setter: x => {
+                    const activeSet = extensionSettings.ExtBlocks.sets[extensionSettings.ExtBlocks.active_set_idx];
+                    if (activeSet) activeSet.global_blocks = x;
+                },
+                getter: () => {
+                    const activeSet = extensionSettings.ExtBlocks.sets[extensionSettings.ExtBlocks.active_set_idx];
+                    return Array.isArray(activeSet?.global_blocks) ? activeSet.global_blocks : [];
+                },
             },
             {
                 selector: '#ExtBlocks-blocks-scoped-list',
