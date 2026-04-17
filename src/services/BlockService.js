@@ -25,8 +25,10 @@ export const BlockService = {
      * Gets all blocks (global + scoped) combined with priority.
      */
     getAllBlocks() {
-        const embeddedBlocks = characters[SillyTavern.getContext().characterId]?.data?.extensions?.ExtBlocks ?? [];
-        const globalBlocks = extStates.current_set?.global_blocks ?? [];
+        const embeddedBlocksRaw = characters[SillyTavern.getContext().characterId]?.data?.extensions?.ExtBlocks;
+        const globalBlocksRaw = extStates.current_set?.global_blocks;
+        const embeddedBlocks = Array.isArray(embeddedBlocksRaw) ? embeddedBlocksRaw : [];
+        const globalBlocks = Array.isArray(globalBlocksRaw) ? globalBlocksRaw : [];
         
         const combined = {};
         embeddedBlocks.forEach(obj => {
@@ -499,8 +501,10 @@ export const BlockService = {
      */
     _getBlockArray(isScoped) {
         if (isScoped) {
-            return characters[SillyTavern.getContext().characterId]?.data?.extensions?.ExtBlocks ?? [];
+            const embeddedBlocks = characters[SillyTavern.getContext().characterId]?.data?.extensions?.ExtBlocks;
+            return Array.isArray(embeddedBlocks) ? embeddedBlocks : [];
         }
-        return extStates.current_set?.global_blocks ?? [];
+        const globalBlocks = extStates.current_set?.global_blocks;
+        return Array.isArray(globalBlocks) ? globalBlocks : [];
     }
 };
