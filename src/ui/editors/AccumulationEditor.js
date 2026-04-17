@@ -22,7 +22,12 @@ export const AccumulationEditor = {
      */
     async open(existingId, isScoped) {
         const editorHtml = $(await renderExtensionTemplateAsync(templates_path, ElementTemplate.ACCUMULATION_EDITOR));
-        const array = (isScoped ? characters[SillyTavern.getContext().characterId]?.data?.extensions?.ExtBlocks : extensionSettings.ExtBlocks.sets[extensionSettings.ExtBlocks.active_set_idx].global_blocks) ?? [];
+        const activeSet = extensionSettings.ExtBlocks.sets[extensionSettings.ExtBlocks.active_set_idx];
+        const scopedBlocks = characters[SillyTavern.getContext().characterId]?.data?.extensions?.ExtBlocks;
+        const globalBlocks = Array.isArray(activeSet?.global_blocks) ? activeSet.global_blocks : [];
+        const array = isScoped
+            ? (Array.isArray(scopedBlocks) ? scopedBlocks : [])
+            : globalBlocks;
 
         let existingBlockIndex = -1;
 
