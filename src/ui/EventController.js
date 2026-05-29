@@ -10,6 +10,7 @@ import { GenerationService } from '../services/GenerationService.js';
 import { MacroService } from '../services/MacroService.js';
 import { SettingsService } from '../services/SettingsService.js';
 import { MainUI } from './MainUI.js';
+import { ApiService } from '../services/ApiService.js';
 
 const { 
     eventSource, 
@@ -59,6 +60,10 @@ export const EventController = {
         });
 
         eventSource.on(event_types.MESSAGE_DELETED, () => extStates.is_chat_modified = true);
+
+        eventSource.on(event_types.GENERATION_STOPPED, () => {
+            ApiService.abortGeneration();
+        });
 
 
         eventSource.on(event_types.GENERATION_AFTER_COMMANDS, (type, data, dryRun) => {
