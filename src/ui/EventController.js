@@ -53,7 +53,11 @@ export const EventController = {
             extStates.is_chat_modified = true;
         });
 
-        eventSource.makeLast(event_types.MESSAGE_UPDATED, (messageId) => {
+        eventSource.makeLast(event_types.MESSAGE_UPDATED, (messageId, eventData = {}) => {
+            if (eventData?.source === 'ExtBlocks') {
+                return;
+            }
+
             if (extensionSettings.ExtBlocks.extblocks_is_enabled) {
                 BlockService.updateBlocksDisplay(messageId);
             }
