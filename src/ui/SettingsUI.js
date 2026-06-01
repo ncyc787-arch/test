@@ -9,6 +9,7 @@ import { updateOrInsert } from '../utils/dataUtils.js';
 import { SettingsService } from '../services/SettingsService.js';
 import { MacroService } from '../services/MacroService.js';
 import { BlockService } from '../services/BlockService.js';
+import { CommandService } from '../services/CommandService.js';
 import { MainUI } from './MainUI.js';
 import { ApiService } from '../services/ApiService.js';
 import { GeneratedEditor } from './editors/GeneratedEditor.js';
@@ -18,7 +19,8 @@ import { SelectionRewriteController } from './SelectionRewriteController.js'
 
 const { 
     saveSettingsDebounced, extensionSettings,
-    renderExtensionTemplateAsync, callPopup
+    renderExtensionTemplateAsync, callPopup,
+    callGenericPopup, POPUP_RESULT, POPUP_TYPE
  } = SillyTavern.getContext();
  
 export const SettingsUI = {
@@ -238,8 +240,25 @@ export const SettingsUI = {
             let storageEditorHtml = $(await renderExtensionTemplateAsync(templates_path, ElementTemplate.STORAGE_EDITOR));
             storageEditorHtml.find('.ExtBlocks-storage').val(blocksStr);
 
-            const popupResult = await callPopup(storageEditorHtml, 'confirm', undefined, { okButton: 'Save', wide: true });
-            if (popupResult) {
+            const popupResult = await callGenericPopup(storageEditorHtml, POPUP_TYPE.CONFIRM, undefined, {
+                okButton: 'Save',
+                cancelButton: 'Cancel',
+                wide: true,
+                customButtons: [
+                    {
+                        text: 'Regenerate',
+                        result: POPUP_RESULT.CUSTOM1,
+                        icon: 'fa-arrows-rotate',
+                    },
+                ],
+            });
+
+            if (popupResult === POPUP_RESULT.CUSTOM1) {
+                await CommandService.regenerateMessageBlocks(messageId);
+                return;
+            }
+
+            if (popupResult === POPUP_RESULT.AFFIRMATIVE) {
                 await BlockService.purgeBlocksExtra(messageId, true);
                 await BlockService.addBlocksToExtra(messageId, storageEditorHtml.find('.ExtBlocks-storage').val());
             }
