@@ -12,6 +12,28 @@ const {
     event_types 
 } = SillyTavern.getContext();
 
+async function regenerateMessageBlocks(messageId) {
+    const numericMessageId = Number(messageId);
+    if (!Number.isInteger(numericMessageId) || numericMessageId < 0 || numericMessageId >= chat.length) {
+        toastr.warning('Message not found.');
+        return false;
+    }
+
+    const isUser = chat[numericMessageId].is_user;
+
+    try {
+        await BlockService.purgeBlocksExtra(numericMessageId);
+        await GenerationService.handleMessageTrigger(numericMessageId, isUser);
+    } finally {
+        await eventSource.emit(event_types.MESSAGE_UPDATED, numericMessageId, {
+            source: 'ExtBlocks',
+            reason: 'regenerate',
+        });
+    }
+
+    return true;
+}
+
 export const CommandService = {
     /**
      * Callback for the generate slash command.
@@ -102,12 +124,15 @@ export const CommandService = {
         if (messageId === 0) {
             return;
         }
-        const isUser = chat[messageId].is_user;
-
-        await BlockService.purgeBlocksExtra(messageId);
-
-        await GenerationService.handleMessageTrigger(messageId, isUser);
+        await regenerateMessageBlocks(messageId);
         return '';
+    },
+
+    /**
+     * Regenerates external blocks for a specific message.
+     */
+    async regenerateMessageBlocks(messageId) {
+        return await regenerateMessageBlocks(messageId);
     },
 
     /**
